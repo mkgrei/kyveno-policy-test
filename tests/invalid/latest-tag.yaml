@@ -5,6 +5,7 @@ metadata:
   labels:
     app.kubernetes.io/name: nginx
     app.kubernetes.io/instance: test
+    dummy: dummy
 spec:
   containers:
     - name: nginx
