@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: minimal-pod
+  labels:
+    app.kubernetes.io/name: minimal
+    app.kubernetes.io/instance: test
+spec:
+  containers:
+    - name: busybox
+      image: busybox:1.35.0
+      command: ["sh", "-c", "sleep 3600"]
+      resources:
+        limits:
+          cpu: "100m"
+          memory: "64Mi"
+        requests:
+          cpu: "50m"
+          memory: "32Mi"

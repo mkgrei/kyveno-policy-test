@@ -30,8 +30,30 @@ This repository provides a playground for testing Kyverno policies with automate
 2. Add test resources to the `tests/` folder
 3. Run the workflows to test your policies
 
-## Example Policies Included
+## Policies Included
 
-- Require labels policy
-- Container image restrictions
-- Resource quotas enforcement
+### Validation Policies (Enforce mode)
+- **require-labels** - Ensures Pods have required labels (`app.kubernetes.io/name` and `app.kubernetes.io/instance`)
+- **disallow-latest-tag** - Prevents use of 'latest' tag in container images
+- **restrict-image-registries** - Restricts container images to approved registries
+- **require-resource-limits** - Enforces resource limits on containers
+
+### Mutation Policies (Automatic modification)
+- **add-default-labels** - Automatically adds default labels (`app.kubernetes.io/managed-by: kyverno`, `environment: dev`)
+- **add-safe-to-evict** - Adds cluster-autoscaler safe-to-evict annotation to Pods
+- **add-default-network-policy** - Adds default network-policy label for NetworkPolicy selection
+
+## Technical Details
+
+- **Kyverno Version**: 3.2.6 (Helm chart)
+- **Kyverno CLI Version**: 1.12.5
+- **Kubernetes**: Compatible with Kind clusters (latest stable)
+
+## Testing
+
+The repository includes two types of test resources:
+
+- `tests/valid/` - Resources that should pass all validation policies
+- `tests/invalid/` - Resources that should be rejected by validation policies
+
+Mutation policies will automatically modify Pods during creation, adding default labels and annotations.

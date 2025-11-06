@@ -1,22 +1,21 @@
 # Kyverno Helm Chart Values
+# Compatible with Kyverno 3.x
 # For testing purposes
 
-# Admission Controller Configuration
-admissionController:
-  replicas: 1
+# Global settings
+replicaCount: 1
 
-  # Resource limits for testing environment
-  resources:
-    limits:
-      memory: 512Mi
-    requests:
-      cpu: 100m
-      memory: 256Mi
+# Resource limits for testing environment
+resources:
+  limits:
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 256Mi
 
-# Background Controller Configuration
+# Background controller
 backgroundController:
-  replicas: 1
-
+  enabled: true
   resources:
     limits:
       memory: 512Mi
@@ -24,10 +23,9 @@ backgroundController:
       cpu: 100m
       memory: 256Mi
 
-# Cleanup Controller Configuration
+# Cleanup controller
 cleanupController:
-  replicas: 1
-
+  enabled: true
   resources:
     limits:
       memory: 512Mi
@@ -35,10 +33,9 @@ cleanupController:
       cpu: 100m
       memory: 256Mi
 
-# Reports Controller Configuration
+# Reports controller
 reportsController:
-  replicas: 1
-
+  enabled: true
   resources:
     limits:
       memory: 512Mi
@@ -54,22 +51,15 @@ features:
     enabled: true
   policyExceptions:
     enabled: true
-  validatingAdmissionPolicyReports:
+  generateValidatingAdmissionPolicy:
     enabled: false
-
-# Logging configuration
-logging:
-  verbosity: 2
-
-# Webhook configuration
-webhooks:
-  # Fail closed to ensure policies are enforced during testing
-  failurePolicy: Fail
-
-# Enable policy reports
-policyReports:
-  enabled: true
 
 # CRDs configuration
 crds:
   install: true
+
+# Config for policy enforcement
+config:
+  # Logging
+  logging:
+    verbosity: 2

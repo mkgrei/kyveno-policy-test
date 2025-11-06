@@ -32,6 +32,7 @@ jobs:
           helm install kyverno kyverno/kyverno \
             --namespace kyverno \
             --create-namespace \
+            --version 3.2.6 \
             --values helm/kyverno-values.yaml \
             --wait \
             --timeout 5m
