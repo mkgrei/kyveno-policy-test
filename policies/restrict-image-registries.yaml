@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      This policy restricts container images to only come from approved
+      registries (docker.io, gcr.io, ghcr.io).
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-registries
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Container images must come from approved registries (docker.io, gcr.io, ghcr.io)"
+        pattern:
+          spec:
+            containers:
+              - image: "docker.io/* | gcr.io/* | ghcr.io/* | */docker.io/* | */gcr.io/* | */ghcr.io/* | nginx:* | busybox:*"

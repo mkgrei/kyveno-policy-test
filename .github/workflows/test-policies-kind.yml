@@ -1,0 +1,99 @@
+name: Test Policies with Kind Cluster
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-policies:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create Kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: kyverno-test
+          wait: 300s
+
+      - name: Verify cluster is ready
+        run: |
+          kubectl cluster-info
+          kubectl get nodes
+
+      - name: Add Kyverno Helm repository
+        run: |
+          helm repo add kyverno https://kyverno.github.io/kyverno/
+          helm repo update
+
+      - name: Install Kyverno
+        run: |
+          helm install kyverno kyverno/kyverno \
+            --namespace kyverno \
+            --create-namespace \
+            --values helm/kyverno-values.yaml \
+            --wait \
+            --timeout 5m
+
+      - name: Verify Kyverno installation
+        run: |
+          kubectl get pods -n kyverno
+          kubectl wait --for=condition=ready pod -l app.kubernetes.io/instance=kyverno -n kyverno --timeout=300s
+
+      - name: Apply Kyverno policies
+        run: |
+          echo "Applying policies..."
+          kubectl apply -f policies/
+          sleep 10
+
+      - name: Verify policies are ready
+        run: |
+          kubectl get clusterpolicies
+          kubectl wait --for=condition=Ready clusterpolicy --all --timeout=60s || true
+
+      - name: Test valid resources (should succeed)
+        run: |
+          echo "Testing valid resources - these should be accepted..."
+
+          for file in tests/valid/*.yaml; do
+            echo "---"
+            echo "Applying $file"
+            if kubectl apply -f "$file" --dry-run=server; then
+              echo "✓ $file was accepted (as expected)"
+            else
+              echo "✗ $file was rejected (unexpected!)"
+              exit 1
+            fi
+          done
+
+      - name: Test invalid resources (should fail)
+        run: |
+          echo "Testing invalid resources - these should be rejected..."
+
+          exit_code=0
+          for file in tests/invalid/*.yaml; do
+            echo "---"
+            echo "Applying $file"
+            if kubectl apply -f "$file" --dry-run=server 2>&1; then
+              echo "✗ $file was accepted (unexpected! Should have been blocked)"
+              exit_code=1
+            else
+              echo "✓ $file was rejected (as expected)"
+            fi
+          done
+
+          exit $exit_code
+
+      - name: Show policy reports
+        if: always()
+        run: |
+          echo "Policy Reports:"
+          kubectl get policyreports -A || true
+          kubectl get clusterpolicyreports || true
+
+      - name: Show Kyverno logs on failure
+        if: failure()
+        run: |
+          echo "Kyverno admission controller logs:"
+          kubectl logs -n kyverno -l app.kubernetes.io/component=admission-controller --tail=100 || true

@@ -1,0 +1,102 @@
+name: Validate Policies with Kyverno CLI
+
+on:
+  pull_request:
+    paths:
+      - 'policies/**'
+      - 'tests/**'
+  push:
+    branches:
+      - main
+    paths:
+      - 'policies/**'
+      - 'tests/**'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        run: |
+          curl -LO https://github.com/kyverno/kyverno/releases/download/v1.11.4/kyverno-cli_v1.11.4_linux_x86_64.tar.gz
+          tar -xzf kyverno-cli_v1.11.4_linux_x86_64.tar.gz
+          sudo mv kyverno /usr/local/bin/
+          kyverno version
+
+      - name: Validate policy syntax
+        run: |
+          echo "Validating policy syntax..."
+          for policy in policies/*.yaml; do
+            echo "Validating $policy"
+            kyverno validate "$policy"
+          done
+
+      - name: Test policies against valid resources
+        run: |
+          echo "Testing policies against valid resources..."
+          echo "These resources should PASS validation:"
+          echo ""
+
+          for resource in tests/valid/*.yaml; do
+            echo "---"
+            echo "Testing $resource"
+            if kyverno apply policies/ --resource "$resource" 2>&1 | tee /tmp/output.txt; then
+              # Check if there are any failures in the output
+              if grep -q "fail" /tmp/output.txt; then
+                echo "✗ $resource failed validation (unexpected!)"
+                exit 1
+              else
+                echo "✓ $resource passed validation (as expected)"
+              fi
+            else
+              echo "✗ Command failed for $resource"
+              exit 1
+            fi
+          done
+
+      - name: Test policies against invalid resources
+        run: |
+          echo "Testing policies against invalid resources..."
+          echo "These resources should FAIL validation:"
+          echo ""
+
+          overall_result=0
+          for resource in tests/invalid/*.yaml; do
+            echo "---"
+            echo "Testing $resource"
+            if kyverno apply policies/ --resource "$resource" 2>&1 | tee /tmp/output.txt; then
+              # Check if there are any failures in the output
+              if grep -q "fail" /tmp/output.txt; then
+                echo "✓ $resource failed validation (as expected)"
+              else
+                echo "✗ $resource passed validation (unexpected! Should have failed)"
+                overall_result=1
+              fi
+            else
+              echo "✓ $resource was rejected (as expected)"
+            fi
+          done
+
+          if [ $overall_result -ne 0 ]; then
+            echo "Some invalid resources unexpectedly passed validation"
+            exit 1
+          fi
+
+      - name: Generate policy report
+        if: always()
+        run: |
+          echo "## Policy Validation Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Policies Validated" >> $GITHUB_STEP_SUMMARY
+          for policy in policies/*.yaml; do
+            echo "- $(basename $policy)" >> $GITHUB_STEP_SUMMARY
+          done
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "- Valid resources: $(ls tests/valid/*.yaml | wc -l) tested" >> $GITHUB_STEP_SUMMARY
+          echo "- Invalid resources: $(ls tests/invalid/*.yaml | wc -l) tested" >> $GITHUB_STEP_SUMMARY
